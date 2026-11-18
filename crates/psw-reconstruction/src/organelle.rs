@@ -146,7 +146,7 @@ mod tests {
         assert!(out.is_ok() || out.is_err());
         let _ = std::fs::remove_dir_all(&dir);
         let inv = host.call(&ctx, "rc", "crate_inventory", serde_json::json!({})).expect("inventory");
-        assert!(inv.get("crates").and_then(|v| v.as_array()).map(|a| !a.is_empty()).unwrap_or(false));
+        assert!(inv.output.get("crates").and_then(|v| v.as_array()).map(|a| !a.is_empty()).unwrap_or(false));
         let n = host.verify_chain().expect("receipt chain must verify");
         assert!(n >= 2, "register + calls = >=2 receipts, got {n}");
     }

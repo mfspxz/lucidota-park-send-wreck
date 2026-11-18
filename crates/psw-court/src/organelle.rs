@@ -168,11 +168,11 @@ mod tests {
             {"statement": "the build is green",
              "evidence": [{"id": "e1", "stance": "supports", "summary": "ci log"},
                           {"id": "e2", "stance": "refutes", "summary": "flaky test"}]})).expect("file");
-        let cid = out.get("claim_id").and_then(|v| v.as_str()).unwrap().to_string();
+        let cid = out.output.get("claim_id").and_then(|v| v.as_str()).unwrap().to_string();
         let ruling = host.call(&ctx, "qt", "adjudicate",
             serde_json::json!({"claim_id": cid})).expect("adjudicate");
-        assert!(ruling.get("verdict").is_some());
-        assert!(ruling.get("rationale").is_some());
+        assert!(ruling.output.get("verdict").is_some());
+        assert!(ruling.output.get("rationale").is_some());
         let n = host.verify_chain().expect("receipt chain must verify");
         assert!(n >= 2, "register + calls = >=2 receipts, got {n}");
     }

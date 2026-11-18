@@ -170,11 +170,11 @@ mod tests {
         let out = host
             .call(&ctx, "gr", "insert", serde_json::json!({"id": "e1", "x": 1.0, "y": 1.0, "tier": "open"}))
             .expect("insert call");
-        assert_eq!(out.get("ok").and_then(|v| v.as_bool()), Some(true));
+        assert_eq!(out.output.get("ok").and_then(|v| v.as_bool()), Some(true));
         let out = host
             .call(&ctx, "gr", "query_box", serde_json::json!({"x0": 0.0, "y0": 0.0, "x1": 5.0, "y1": 5.0}))
             .expect("query_box call");
-        assert_eq!(out.get("entities").and_then(|v| v.as_array()).map(|a| a.len()), Some(1));
+        assert_eq!(out.output.get("entities").and_then(|v| v.as_array()).map(|a| a.len()), Some(1));
         let n = host.verify_chain().expect("receipt chain must verify");
         assert!(n >= 2, "register + calls = >=2 receipts, got {n}");
     }

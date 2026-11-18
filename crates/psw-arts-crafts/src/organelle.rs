@@ -149,7 +149,7 @@ mod tests {
         let out = host
             .call(&ctx, "ac", "render_map", serde_json::json!({"entities": [{"id": "e1", "x": 1.0, "y": 2.0, "quarantined": false, "selected": true}]}))
             .expect("render_map call");
-        assert!(out.get("svg").and_then(|v| v.as_str()).map(|s| s.contains("<svg")).unwrap_or(false));
+        assert!(out.output.get("svg").and_then(|v| v.as_str()).map(|s| s.contains("<svg")).unwrap_or(false));
         let n = host.verify_chain().expect("receipt chain must verify");
         assert!(n >= 2, "register + calls = >=2 receipts, got {n}");
     }

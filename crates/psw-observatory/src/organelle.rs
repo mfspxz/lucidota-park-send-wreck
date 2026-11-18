@@ -162,15 +162,15 @@ mod tests {
         let out = host
             .call(&ctx, "ob", "emit", serde_json::json!({"kind": "build", "source": "forge", "payload": {"ok": true}}))
             .expect("emit call");
-        assert_eq!(out.get("seq").and_then(|v| v.as_u64()), Some(1));
+        assert_eq!(out.output.get("seq").and_then(|v| v.as_u64()), Some(1));
         let out = host
             .call(&ctx, "ob", "query", serde_json::json!({"kind": "build"}))
             .expect("query call");
-        assert_eq!(out.as_array().map(|a| a.len()), Some(1));
+        assert_eq!(out.output.as_array().map(|a| a.len()), Some(1));
         let out = host
             .call(&ctx, "ob", "count", serde_json::json!({}))
             .expect("count call");
-        assert_eq!(out.get("count").and_then(|v| v.as_u64()), Some(1));
+        assert_eq!(out.output.get("count").and_then(|v| v.as_u64()), Some(1));
         let n = host.verify_chain().expect("receipt chain must verify");
         assert!(n >= 2, "register + calls = >=2 receipts, got {n}");
     }

@@ -138,10 +138,10 @@ mod tests {
         let out = host
             .call(&ctx, "fg", "build", serde_json::json!({"kind": "svg", "spec": {"w": 10}}))
             .expect("build call");
-        assert!(out.get("content_id").is_some());
+        assert!(out.output.get("content_id").is_some());
         let out2 = host.call(&ctx, "fg", "build",
             serde_json::json!({"kind": "svg", "spec": {"w": 10}})).expect("rebuild");
-        assert_eq!(out.get("content_id"), out2.get("content_id"), "forge must be deterministic");
+        assert_eq!(out.output.get("content_id"), out2.output.get("content_id"), "forge must be deterministic");
         let n = host.verify_chain().expect("receipt chain must verify");
         assert!(n >= 2, "register + calls = >=2 receipts, got {n}");
     }
