@@ -131,7 +131,7 @@ mod tests {
         let out = host
             .call(&ctx, "wb", "compose", serde_json::json!({"flow": {"name": "f", "steps": [{"id": "s1", "organelle": "psw-forge", "contract": "build", "input": {}}]}, "catalog": {"psw-forge": ["build"]}}))
             .expect("compose call");
-        assert!(out.get("name").is_some());
+        assert!(out.output.get("name").is_some());
         // unknown organelle must be refused, not executed
         assert!(host.call(&ctx, "wb", "compose", serde_json::json!(
             {"flow": {"name": "f", "steps": [{"id": "s1", "organelle": "nope", "contract": "x", "input": {}}]},

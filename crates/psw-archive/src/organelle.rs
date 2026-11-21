@@ -157,10 +157,10 @@ mod tests {
         let out = host
             .call(&ctx, "ar", "put", serde_json::json!({"text": "hello wreck"}))
             .expect("put call");
-        assert!(out.get("id").and_then(|v| v.as_str()).map(|s| s.len()).unwrap_or(0) > 0);
-        let id = out.get("id").and_then(|v| v.as_str()).unwrap().to_string();
+        assert!(out.output.get("id").and_then(|v| v.as_str()).map(|s| s.len()).unwrap_or(0) > 0);
+        let id = out.output.get("id").and_then(|v| v.as_str()).unwrap().to_string();
         let got = host.call(&ctx, "ar", "get", serde_json::json!({"id": id})).expect("get");
-        assert_eq!(got.get("text").and_then(|v| v.as_str()), Some("hello wreck"));
+        assert_eq!(got.output.get("text").and_then(|v| v.as_str()), Some("hello wreck"));
         assert!(host.call(&ctx, "ar", "get", serde_json::json!({"id": "nope"})).is_err());
         let n = host.verify_chain().expect("receipt chain must verify");
         assert!(n >= 2, "register + calls = >=2 receipts, got {n}");

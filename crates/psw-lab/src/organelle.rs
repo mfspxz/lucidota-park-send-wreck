@@ -160,15 +160,15 @@ mod tests {
         let out = host
             .call(&ctx, "lb", "preregister", serde_json::json!({"exp_id": "e1", "hypothesis": "h", "method": "m", "falsifier": "f"}))
             .expect("preregister call");
-        assert_eq!(out.get("ok").and_then(|v| v.as_bool()), Some(true));
+        assert_eq!(out.output.get("ok").and_then(|v| v.as_bool()), Some(true));
         let out = host
             .call(&ctx, "lb", "run", serde_json::json!({"exp_id": "e1", "result": "held"}))
             .expect("run call");
-        assert!(out.is_object());
+        assert!(out.output.is_object());
         let out = host
             .call(&ctx, "lb", "runs_for", serde_json::json!({"exp_id": "e1"}))
             .expect("runs_for call");
-        assert_eq!(out.as_array().map(|a| a.len()), Some(1));
+        assert_eq!(out.output.as_array().map(|a| a.len()), Some(1));
         assert!(host.call(&ctx, "lb", "run", serde_json::json!({"exp_id": "ghost", "result": "x"})).is_err());
         let n = host.verify_chain().expect("receipt chain must verify");
         assert!(n >= 2, "register + calls = >=2 receipts, got {n}");

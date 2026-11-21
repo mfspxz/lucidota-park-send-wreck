@@ -141,7 +141,7 @@ mod tests {
         let _ = std::fs::create_dir_all(&dir);
         let out = host.call(&ctx, "qp", "discover",
             serde_json::json!({"root": dir.to_string_lossy()})).expect("discover");
-        assert_eq!(out.get("plugins").and_then(|v| v.as_array()).map(|a| a.len()), Some(0));
+        assert_eq!(out.output.get("plugins").and_then(|v| v.as_array()).map(|a| a.len()), Some(0));
         let _ = std::fs::remove_dir_all(&dir);
         let n = host.verify_chain().expect("receipt chain must verify");
         assert!(n >= 2, "register + calls = >=2 receipts, got {n}");

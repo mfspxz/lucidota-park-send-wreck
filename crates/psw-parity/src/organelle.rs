@@ -130,11 +130,11 @@ mod tests {
         let out = host
             .call(&ctx, "py", "check", serde_json::json!({"organelle": "psw-forge", "contract": "build", "samples": [{"transport": "native", "output_digest": "aa"}, {"transport": "rest", "output_digest": "aa"}]}))
             .expect("check call");
-        assert_eq!(out.get("equivalent").and_then(|v| v.as_bool()), Some(true));
+        assert_eq!(out.output.get("equivalent").and_then(|v| v.as_bool()), Some(true));
         let out = host
             .call(&ctx, "py", "check", serde_json::json!({"organelle": "psw-forge", "contract": "build", "samples": [{"transport": "native", "output_digest": "aa"}, {"transport": "rest", "output_digest": "bb"}]}))
             .expect("check call");
-        assert_eq!(out.get("equivalent").and_then(|v| v.as_bool()), Some(false));
+        assert_eq!(out.output.get("equivalent").and_then(|v| v.as_bool()), Some(false));
         let n = host.verify_chain().expect("receipt chain must verify");
         assert!(n >= 2, "register + calls = >=2 receipts, got {n}");
     }

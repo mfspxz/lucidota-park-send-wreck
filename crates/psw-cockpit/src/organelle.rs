@@ -169,12 +169,12 @@ mod tests {
         let ctx = CallContext::new("migration-test", vec!["psw.cockpit.write".to_string()]);
         let out = host.call(&ctx, "qk", "plan_release",
             serde_json::json!({"name": "r1", "stages": ["build", "ship"]})).expect("plan");
-        let id = out.get("id").and_then(|v| v.as_str()).unwrap().to_string();
+        let id = out.output.get("id").and_then(|v| v.as_str()).unwrap().to_string();
         host.call(&ctx, "qk", "start_stage",
             serde_json::json!({"id": id, "stage": "build"})).expect("start");
         let st = host.call(&ctx, "qk", "status",
             serde_json::json!({"id": id})).expect("status");
-        assert_eq!(st.get("name").and_then(|v| v.as_str()), Some("r1"));
+        assert_eq!(st.output.get("name").and_then(|v| v.as_str()), Some("r1"));
         let n = host.verify_chain().expect("receipt chain must verify");
         assert!(n >= 2, "register + calls = >=2 receipts, got {n}");
     }
