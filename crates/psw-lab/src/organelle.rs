@@ -4,6 +4,7 @@
 //! existing crate API. The computation is unchanged; this file only adds the
 //! capability contract, manifest, and host registration.
 
+use crate::{Lab, PreReg};
 use organelle_host::{CallContext, HostRef, Organelle, OrganelleError};
 use organelle_manifest::{
     Authority, Contract, MutationClass, OrganelleManifest, ReceiptPolicy, Transport, Valence,
@@ -11,7 +12,6 @@ use organelle_manifest::{
 };
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
-use crate::{Lab, PreReg};
 
 fn req<'a>(input: &'a Value, key: &str) -> Result<&'a str, OrganelleError> {
     input
@@ -21,13 +21,11 @@ fn req<'a>(input: &'a Value, key: &str) -> Result<&'a str, OrganelleError> {
 }
 
 fn opt_str(input: &Value, key: &str) -> Option<String> {
-    input.get(key).and_then(|v| v.as_str()).map(|s| s.to_string())
+    input
+        .get(key)
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string())
 }
-
-fn opt_f64(input: &Value, key: &str) -> Option<f64> {
-    input.get(key).and_then(|v| v.as_f64())
-}
-
 
 fn psw_lab_manifest() -> OrganelleManifest {
     OrganelleManifest {
@@ -35,18 +33,21 @@ fn psw_lab_manifest() -> OrganelleManifest {
         name: "psw-lab".to_string(),
         codon: "lb".to_string(),
         version: "0.1.0".to_string(),
-        description: "experiment sandbox: no run without a committed pre-registration (organelle)".to_string(),
+        description: "experiment sandbox: no run without a committed pre-registration (organelle)"
+            .to_string(),
         contracts: vec![
             Contract {
                 op: "preregister".to_string(),
-                description: "commit a pre-registration (hypothesis + method + falsifier)".to_string(),
+                description: "commit a pre-registration (hypothesis + method + falsifier)"
+                    .to_string(),
                 input_schema: serde_json::json!({"type":"object","required":["exp_id","hypothesis","method","falsifier"],"properties":{"exp_id":{"type":"string"},"hypothesis":{"type":"string"},"method":{"type":"string"},"falsifier":{"type":"string"}}}),
                 mutation_class: Some(MutationClass::Write),
                 required_capability: Some("psw.lab.write".to_string()),
             },
             Contract {
                 op: "run".to_string(),
-                description: "record a run against its pre-registration (pre-reg never mutates)".to_string(),
+                description: "record a run against its pre-registration (pre-reg never mutates)"
+                    .to_string(),
                 input_schema: serde_json::json!({"type":"object","required":["exp_id","result"],"properties":{"exp_id":{"type":"string"},"result":{"type":"string"},"notes":{"type":"string"}}}),
                 mutation_class: Some(MutationClass::Write),
                 required_capability: Some("psw.lab.write".to_string()),
@@ -82,7 +83,7 @@ pub struct PswLabOrg {
 pub fn psw_lab_organelle() -> Arc<dyn Organelle> {
     Arc::new(PswLabOrg {
         manifest: psw_lab_manifest(),
-            inner: Mutex::new(Lab::new()),
+        inner: Mutex::new(Lab::new()),
     })
 }
 
@@ -101,30 +102,35 @@ impl Organelle for PswLabOrg {
         match op {
             "preregister" => {
                 let p = PreReg {
-                                    exp_id: req(&input, "exp_id")?.to_string(),
-                                    hypothesis: req(&input, "hypothesis")?.to_string(),
-                                    method: req(&input, "method")?.to_string(),
-                                    falsifier: req(&input, "falsifier")?.to_string(),
-                                };
-                                let inner = self.inner.lock().unwrap();
-                                inner.preregister(p)
-                                    .map_err(|e| OrganelleError::failed(format!("preregister failed: {e}")))?;
-                                Ok(serde_json::json!({"ok": true}))
-            },
+                    exp_id: req(&input, "exp_id")?.to_string(),
+                    hypothesis: req(&input, "hypothesis")?.to_string(),
+                    method: req(&input, "method")?.to_string(),
+                    falsifier: req(&input, "falsifier")?.to_string(),
+                };
+                let inner = self.inner.lock().unwrap();
+                inner
+                    .preregister(p)
+                    .map_err(|e| OrganelleError::failed(format!("preregister failed: {e}")))?;
+                Ok(serde_json::json!({"ok": true}))
+            }
             "run" => {
                 let inner = self.inner.lock().unwrap();
-                                let r = inner.run(req(&input, "exp_id")?, req(&input, "result")?,
-                                        opt_str(&input, "notes").unwrap_or_default().as_str())
-                                    .map_err(|e| OrganelleError::failed(format!("run failed: {e}")))?;
-                                serde_json::to_value(&r)
-                                    .map_err(|e| OrganelleError::failed(format!("run record not JSON: {e}")))
-            },
+                let r = inner
+                    .run(
+                        req(&input, "exp_id")?,
+                        req(&input, "result")?,
+                        opt_str(&input, "notes").unwrap_or_default().as_str(),
+                    )
+                    .map_err(|e| OrganelleError::failed(format!("run failed: {e}")))?;
+                serde_json::to_value(&r)
+                    .map_err(|e| OrganelleError::failed(format!("run record not JSON: {e}")))
+            }
             "runs_for" => {
                 let inner = self.inner.lock().unwrap();
-                                let v = inner.runs_for(req(&input, "exp_id")?);
-                                serde_json::to_value(&v)
-                                    .map_err(|e| OrganelleError::failed(format!("not JSON: {e}")))
-            },
+                let v = inner.runs_for(req(&input, "exp_id")?);
+                serde_json::to_value(&v)
+                    .map_err(|e| OrganelleError::failed(format!("not JSON: {e}")))
+            }
             _ => Err(OrganelleError::not_found(format!("unknown op {op}"))),
         }
     }
@@ -138,7 +144,9 @@ mod tests {
 
     #[test]
     fn psw_lab_static_manifest_validates() {
-        let v: Value = serde_json::from_str(include_str!("../../../organelles/psw-lab.manifest.json")).expect("manifest JSON parses");
+        let v: Value =
+            serde_json::from_str(include_str!("../../../organelles/psw-lab.manifest.json"))
+                .expect("manifest JSON parses");
         let m = validate_manifest_json(&v).expect("static manifest must validate");
         assert_eq!(m.name, "psw-lab");
         assert_eq!(m.codon, "lb");
@@ -147,14 +155,20 @@ mod tests {
     #[test]
     fn psw_lab_rust_manifest_matches_static_json() {
         let from_rust = serde_json::to_value(psw_lab_manifest()).unwrap();
-        let from_file: Value = serde_json::from_str(include_str!("../../../organelles/psw-lab.manifest.json")).unwrap();
-        assert_eq!(from_rust, from_file, "Rust manifest() and organelles/*.json must agree");
+        let from_file: Value =
+            serde_json::from_str(include_str!("../../../organelles/psw-lab.manifest.json"))
+                .unwrap();
+        assert_eq!(
+            from_rust, from_file,
+            "Rust manifest() and organelles/*.json must agree"
+        );
     }
 
     #[test]
     fn psw_lab_registers_and_serves_through_host_with_receipts() {
         let host = Host::new();
-        host.register(psw_lab_organelle()).expect("registration must succeed");
+        host.register(psw_lab_organelle())
+            .expect("registration must succeed");
 
         let ctx = CallContext::new("migration-test", vec!["psw.lab.write".to_string()]);
         let out = host
@@ -162,14 +176,26 @@ mod tests {
             .expect("preregister call");
         assert_eq!(out.output.get("ok").and_then(|v| v.as_bool()), Some(true));
         let out = host
-            .call(&ctx, "lb", "run", serde_json::json!({"exp_id": "e1", "result": "held"}))
+            .call(
+                &ctx,
+                "lb",
+                "run",
+                serde_json::json!({"exp_id": "e1", "result": "held"}),
+            )
             .expect("run call");
         assert!(out.output.is_object());
         let out = host
             .call(&ctx, "lb", "runs_for", serde_json::json!({"exp_id": "e1"}))
             .expect("runs_for call");
         assert_eq!(out.output.as_array().map(|a| a.len()), Some(1));
-        assert!(host.call(&ctx, "lb", "run", serde_json::json!({"exp_id": "ghost", "result": "x"})).is_err());
+        assert!(host
+            .call(
+                &ctx,
+                "lb",
+                "run",
+                serde_json::json!({"exp_id": "ghost", "result": "x"})
+            )
+            .is_err());
         let n = host.verify_chain().expect("receipt chain must verify");
         assert!(n >= 2, "register + calls = >=2 receipts, got {n}");
     }

@@ -2,24 +2,56 @@
   "schema_version": "1",
   "name": "psw-court",
   "codon": "qt",
-  "version": "0.1.0",
-  "description": "adjudication of claims: evidence tagged supports/refutes/neutral -> ruling (organelle)",
+  "version": "0.2.0",
+  "description": "adjudication of claims over content-addressed observer-issued evidence (organelle)",
   "contracts": [
     {
+      "op": "observe",
+      "description": "issue content-addressed evidence from a trusted trinary observation",
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "source",
+          "subject",
+          "epistemic",
+          "summary"
+        ],
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "epistemic": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          }
+        }
+      },
+      "mutation_class": "write",
+      "required_capability": "psw.court.observe"
+    },
+    {
       "op": "file",
-      "description": "file a claim with evidence items; returns the claim id",
+      "description": "file a claim with issued evidence ids; returns the claim id",
       "input_schema": {
         "type": "object",
         "required": [
           "statement",
-          "evidence"
+          "evidence_ids"
         ],
         "properties": {
           "statement": {
             "type": "string"
           },
-          "evidence": {
-            "type": "array"
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -64,7 +96,8 @@
     "declared_valence": "candidate",
     "required_capability": "psw.court.write",
     "granted_capabilities": [
-      "psw.court.write"
+      "psw.court.write",
+      "psw.court.observe"
     ]
   },
   "transports": [

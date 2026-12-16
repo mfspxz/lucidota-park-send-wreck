@@ -3,21 +3,21 @@
 | Field | Value |
 |---|---|
 | Repo | ~/workspace/park-send-wreck |
-| Date | 2026-10-10 |
-| Auditor | brutal-audit rollout slice 7/8 (parent orchestrator) |
+| Date | 2026-12-16 |
+| Auditor | brutal-audit continuation + bounded re-attack |
 | Language | RUST |
 
 ## Disposition table
 
 | ID | Rigor finding | Status | Notes |
 |---|---|---|---|
-| R-1 | Fix-verification claims instance-only until re-attack sign-off | PARTIAL | Exact reproducers fixed; class scope UNKNOWN. No PROVEN/FIXED class claim allowed without new re-attack wave. |
-| R-2 | Honest bounds on guardrails; freeze hardening past bound | PARTIAL | psw-redteam bounds only partially reported. Hardening frozen past documented 10-attack coverage. |
-| R-3 | Hash-chained log out-of-band head | N/A | No hash-chained log. Receipts are plain JSON; not tamper-evident. |
-| R-4 | Triage backlogs; budgets or wont-fix decisions | PARTIAL | Known-limitations queue is backlog; items QUEUED, no budgets or wont-fix recorded. |
+| R-1 | Fix-verification claims instance-only until re-attack sign-off | CONFORMANT | Court boundary re-attacked by A11/A12. Claims remain bounded to exact executable properties. |
+| R-2 | Honest bounds on guardrails; freeze hardening past bound | CONFORMANT | Twelve attacks and the covered property classes are enumerated; quarantine coverage remains explicitly bounded. |
+| R-3 | Hash-chained log out-of-band head | PARTIAL | Runtime host receipts are hash-chained; checked-in receipts are unsigned; no signed/out-of-band head exists. |
+| R-4 | Triage backlogs; budgets or wont-fix decisions | CONFORMANT | Every current limitation has QUEUED or WONT-FIX disposition; quarantine has a fixed v1 complexity budget. |
 | R-5 | Signature/denylist/strip games best-effort | N/A | No such control present. |
 | R-6 | Detector must have named consumer + enforcement gate | N/A | psw-redteam is a test harness, not a deployed detector. |
-| R-7 | Property vs change-detection test separation | PARTIAL | 167/167 at recorded commit; labeling UNKNOWN. Policy now required. |
+| R-7 | Property vs change-detection test separation | CONFORMANT | `docs/TEST-CLASSIFICATION.md` defines both classes; security tests carry PROPERTY labels. |
 | R-8 | Unsigned provenance declared honestly | CONFORMANT | receipts/PROVENANCE.md added today. |
 | R-9 | Claim log frozen schema / SUPERSEDED-BY-BYPASS | N/A | No claim log present. |
 | R-10 | Record-keeping same motion as event | CONFORMANT | Receipts include ts_utc, actor, verify command. |
@@ -26,29 +26,44 @@
 
 ## R-1 — Fix-verification claims are instance-only
 
-**Label:** PROVEN for exact reproducers; UNKNOWN for class scope.
+**Label:** PROVEN for exact reproducers and the A11/A12 court properties;
+UNKNOWN outside the enumerated class scope.
 
-The two findings listed as fixed during the campaign are fixed only against the exact attack inputs. No `PROVEN` or `FIXED` class-wide claim is accepted without a dedicated re-attack wave using new variants and a sign-off recorded in this document.
+The original two findings remain fixed only against their exact attack inputs.
+The court boundary received a dedicated re-attack on 2026-12-16: A11 proves
+unissued evidence is refused; A12 proves repeated support from one source does
+not satisfy independence. No broader proof-system claim is made.
 
-Claims and defeats remain in one book: `docs/REDTEAM-REPORT.md`. The `Known limitations (not fixed; queued)` section is the explicit backlog.
+Claims and defeats remain in one book: `docs/REDTEAM-REPORT.md`. Its
+`Known limitations and dispositions` section is the explicit backlog.
 
 ## R-2 — Honest bounds; freeze past documented bound
 
-**Label:** PARTIAL.
+**Label:** PROVEN for the documented bound.
 
-The red-team campaign covered 10 attacks. The covered/not-covered matrix is only partially stated in the report. Hardening claims past that documented 10-attack bound are frozen until a new bound is written and tested.
+The red-team campaign covers 12 named attacks. `docs/REDTEAM-REPORT.md`
+states each attack, target and result; `docs/TEST-CLASSIFICATION.md` identifies
+the invariant-bearing suites. Quarantine is bounded to explicit fixtures and a
+32-signal v1 budget. No completeness claim exists.
 
 ## R-3 — Hash-chained log / tamper-evident limitation
 
-**Label:** N/A.
+**Label:** PARTIAL.
 
-No hash-chained log exists. `receipts/` are plain JSON, not tamper-evident. No receipt may be described as tamper-evident. The same-machine/same-VM limitation does not need an out-of-band head until a hash-chain log is introduced.
+Runtime `pw-domain::Receipt` values are hash-chained and detect mutation,
+reordering and dropped links relative to the supplied chain. They are not
+signed; replacement plus recomputation of the entire chain is not prevented.
+Checked-in `receipts/*.json` remain plain, honestly unsigned build receipts.
+A signed or independently anchored chain head remains QUEUED.
 
 ## R-4 — Backlog triage
 
-**Label:** PARTIAL.
+**Label:** PROVEN for recorded dispositions.
 
-The `Known limitations (not fixed; queued)` section of `docs/REDTEAM-REPORT.md` is the backlog. Each item is `QUEUED` pending a complexity budget or a wont-fix decision. Standing HIGHs must not remain without one. Unbounded queue growth is the failure mode.
+The remaining limitations are triaged in `docs/REDTEAM-REPORT.md`: manifest
+metadata authority is WONT-FIX by design; exhaustive quarantine signature
+coverage is WONT-FIX with a 32-signal v1 budget; dynamic cdylibs are WONT-FIX
+for v1; signed/out-of-band receipt heads are QUEUED.
 
 See “Wont-fix / backlog triage” below.
 
@@ -66,9 +81,11 @@ No signature, denylist, or strip game control is currently in use. If introduced
 
 ## R-7 — Property tests vs change-detection tests
 
-**Label:** PARTIAL.
+**Label:** PROVEN for classification.
 
-Test count: `167/167` at recorded 2026-10-07 commit. The split between property tests and change-detection tests is UNKNOWN.
+Test count: `205/205` on 2026-12-16. The class policy and mapping are in
+`docs/TEST-CLASSIFICATION.md`. Red-team and new court-boundary tests are
+explicitly labeled `PROPERTY` in source.
 
 Policy:
 - Security-invariant property tests must be explicitly labeled.
@@ -101,10 +118,10 @@ No `probably` is treated as `PROVEN`.
 
 Explicit UNKNOWN items:
 
-1. Full class scope of the two fixed findings beyond their exact reproducers.
-2. Current validity of the queued `Known limitations` items today.
-3. Whether the original 10 attacks in the red-team campaign cover the current tree; the tree has moved since.
-4. Which of the 167 tests are property tests vs change-detection tests.
+1. Full class scope of the original two fixes beyond their exact reproducers.
+2. Whether quarantine detects novel payload families beyond its bounded signal set.
+3. Whether a whole recomputed receipt chain is authentic without a signed or out-of-band head.
+4. Whether untrusted native dynamic plugins can ever be safely enabled without process/VM isolation.
 
 ## R-12 — Unsourced oral footnotes
 
@@ -117,6 +134,9 @@ Receipt `verify` fields name the reproduction command. Report attack claims refe
 | File | Change | Conformance |
 |---|---|---|
 | `receipts/PROVENANCE.md` | R-8 application. Declares receipts honestly-unsigned; no crypto proof; verification power is reproduction via named verify command; receipt is the pointer; no commit-hash binding recorded gap; unforgeability path is `lucidota-receipt/1`, not a new format. | CONFORMANT |
+| `psw-court` 0.2.0 | Replaces caller-tagged stances with observer-issued, content-addressed evidence ids and distinct-source counting. | PROVEN within A11/A12 bound |
+| `psw-pipeline` | Records archive as the actual eighth stage and feeds court-issued evidence ids into audit. | PROVEN by workspace tests |
+| `docs/TEST-CLASSIFICATION.md` | Separates security properties from change-detection coverage. | CONFORMANT |
 
 ## Commits
 
@@ -124,20 +144,18 @@ Receipt `verify` fields name the reproduction command. Report attack claims refe
 |---|---|
 | Recorded 2026-10-07 close-shit commit used for test count | `2fc5654` (pre-existing, recorded-not-rerun) |
 | `receipts/PROVENANCE.md` addition 2026-10-10 | `fa07a25` |
-| Any other current-tree commits | none in this pass |
+| 2026-12-16 continuation | working tree; commit not yet assigned |
 
 ## Test counts
 
 | Source | Count | Status |
 |---|---|---|
-| 2026-10-07 close-shit commit | 167/167 | recorded-not-rerun; not re-run in this pass |
+| 2026-12-16 full workspace | 205/205 | rerun; 0 failed |
+| 2026-12-16 bounded red-team | 12/12 | rerun separately; 0 failed |
 
 ## Wont-fix / backlog triage
 
-All items in `docs/REDTEAM-REPORT.md` under `Known limitations (not fixed; queued)` are:
-
-- `QUEUED` pending triage.
-- No complexity budget or wont-fix decision has been recorded.
-- Standing HIGHs without a budget or wont-fix decision are not closed.
-
-Failure mode: unbounded queue growth.
+All items in `docs/REDTEAM-REPORT.md` under `Known limitations` have an explicit
+disposition. New limitations may not enter that section without one of:
+`QUEUED` with an owner/trigger, `WONT-FIX` with rationale, or `FIXED` with an
+executable reproducer.

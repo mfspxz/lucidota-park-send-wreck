@@ -1,12 +1,18 @@
 {
   "schema": "psw-organelle-manifest/v1",
   "name": "psw-court",
-  "version": "0.1.0",
-  "description": "Claim adjudication under a published mechanical rule",
+  "version": "0.2.0",
+  "description": "Claim adjudication over content-addressed observer-issued evidence",
   "contracts": [
     {
+      "name": "observe",
+      "input_schema": "{\"source\":str,\"subject\":str,\"epistemic\":PROVEN|DISPROVEN|UNKNOWN,\"summary\":str}",
+      "output_schema": "Evidence",
+      "idempotent": true
+    },
+    {
       "name": "file",
-      "input_schema": "{\"statement\":str,\"evidence\":[...]}",
+      "input_schema": "{\"statement\":str,\"evidence_ids\":[str]}",
       "output_schema": "{\"claim_id\":str}",
       "idempotent": false
     },
@@ -23,7 +29,7 @@
       "idempotent": true
     }
   ],
-  "authority": "operator",
+  "authority": "admin",
   "transports": [
     "in-process"
   ],

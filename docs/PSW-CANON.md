@@ -28,7 +28,7 @@ them, and the sources are ranked: when they disagree, the higher source wins.
 ## Audit procedure (for the next auditor)
 
 1. `cargo test --workspace` — must be green. Note the per-crate counts.
-2. `cargo test -p psw-redteam` — all 10 attacks must fail closed.
+2. `cargo test -p psw-redteam` — all 12 attacks must fail closed.
 3. Run the pipeline: the `PipelineReport` must show all 8 stages ok,
    court verdict SUPPORTED, receipt chain valid.
 4. Spot-check `receipts/*.json` against the harness: every receipt's

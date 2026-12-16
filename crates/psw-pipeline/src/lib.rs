@@ -7,7 +7,7 @@
 //! and the failure is itself receipted.
 mod organelle;
 pub use organelle::*;
-use pw_domain::{AuthorityTier, Verdict};
+use pw_domain::{AuthorityTier, EpistemicStatus, Verdict};
 use pw_host::Host;
 use pw_manifest::Transport;
 use pw_organelles::Organelle;
@@ -18,7 +18,7 @@ use std::sync::Arc;
 use psw_archive::Archive;
 use psw_arts_crafts::ArtsCrafts;
 use psw_cockpit::Cockpit;
-use psw_court::{Court, Evidence, EvidenceStance};
+use psw_court::Court;
 use psw_forge::Forge;
 use psw_lab::Lab;
 use psw_observatory::Observatory;
@@ -57,17 +57,26 @@ impl Pipeline {
         host.register(Arc::new(Lab::new())).unwrap();
         host.register(Arc::new(Forge)).unwrap();
         host.register(Arc::new(ArtsCrafts)).unwrap();
-        host.register(archive.clone() as Arc<dyn Organelle>).unwrap();
+        host.register(archive.clone() as Arc<dyn Organelle>)
+            .unwrap();
         host.register(Arc::new(Parity)).unwrap();
         host.register(Arc::new(Observatory::new())).unwrap();
         host.register(court.clone() as Arc<dyn Organelle>).unwrap();
         host.register(Arc::new(Quarantine)).unwrap();
         host.register(Arc::new(Cockpit::new())).unwrap();
-        Pipeline { host, archive, court }
+        Pipeline {
+            host,
+            archive,
+            court,
+        }
     }
 
     fn stage(results: &mut Vec<StageResult>, stage: &str, ok: bool, detail: impl Into<String>) {
-        results.push(StageResult { stage: stage.into(), ok, detail: detail.into() });
+        results.push(StageResult {
+            stage: stage.into(),
+            ok,
+            detail: detail.into(),
+        });
     }
 
     /// Probe calls: one safe, idempotent-ish call per subsystem.
@@ -75,15 +84,43 @@ impl Pipeline {
         vec![
             ("psw-workbench", "describe", serde_json::json!({})),
             ("psw-lab", "runs", serde_json::json!({"exp_id": "probe"})),
-            ("psw-forge", "build", serde_json::json!({"kind": "probe", "spec": {"v": 1}})),
-            ("psw-arts-crafts", "render-receipts", serde_json::json!({"count": 0})),
-            ("psw-archive", "contains", serde_json::json!({"id": "probe"})),
-            ("psw-parity", "check", serde_json::json!({"organelle": "probe", "contract": "probe",
-                "samples": [{"transport": "in-process", "output_digest": "d"}]})),
+            (
+                "psw-forge",
+                "build",
+                serde_json::json!({"kind": "probe", "spec": {"v": 1}}),
+            ),
+            (
+                "psw-arts-crafts",
+                "render-receipts",
+                serde_json::json!({"count": 0}),
+            ),
+            (
+                "psw-archive",
+                "contains",
+                serde_json::json!({"id": "probe"}),
+            ),
+            (
+                "psw-parity",
+                "check",
+                serde_json::json!({"organelle": "probe", "contract": "probe",
+                "samples": [{"transport": "in-process", "output_digest": "d"}]}),
+            ),
             ("psw-observatory", "tail", serde_json::json!({"n": 1})),
-            ("psw-court", "rulings", serde_json::json!({"claim_id": "probe"})),
-            ("psw-quarantine", "inspect", serde_json::json!({"payload": {"probe": true}})),
-            ("psw-cockpit", "plan", serde_json::json!({"name": "probe", "stages": ["s1"]})),
+            (
+                "psw-court",
+                "rulings",
+                serde_json::json!({"claim_id": "probe"}),
+            ),
+            (
+                "psw-quarantine",
+                "inspect",
+                serde_json::json!({"payload": {"probe": true}}),
+            ),
+            (
+                "psw-cockpit",
+                "plan",
+                serde_json::json!({"name": "probe", "stages": ["s1"]}),
+            ),
         ]
     }
 
@@ -96,7 +133,12 @@ impl Pipeline {
         // 1. DISCOVER
         match self.host.load_manifests_dir(manifest_dir) {
             Ok(names) => {
-                Self::stage(&mut stages, "discover", true, format!("{} manifest(s) discovered on disk", names.len()));
+                Self::stage(
+                    &mut stages,
+                    "discover",
+                    true,
+                    format!("{} manifest(s) discovered on disk", names.len()),
+                );
             }
             Err(e) => {
                 Self::stage(&mut stages, "discover", false, e.to_string());
@@ -140,7 +182,11 @@ impl Pipeline {
                     organelle: org.to_string(),
                     contract: contract.to_string(),
                     input: input.clone(),
-                    after: if i == 0 { vec![] } else { vec![format!("s{}", i - 1)] },
+                    after: if i == 0 {
+                        vec![]
+                    } else {
+                        vec![format!("s{}", i - 1)]
+                    },
                 })
                 .collect(),
         };
@@ -149,7 +195,12 @@ impl Pipeline {
             .map(|(o, c, _)| (o.to_string(), vec![c.to_string()]))
             .collect();
         match Workbench::compose(&flow, &full_catalog) {
-            Ok(plan) => Self::stage(&mut stages, "compose", true, format!("flow valid, {} steps", plan.step_count)),
+            Ok(plan) => Self::stage(
+                &mut stages,
+                "compose",
+                true,
+                format!("flow valid, {} steps", plan.step_count),
+            ),
             Err(e) => {
                 Self::stage(&mut stages, "compose", false, e.to_string());
                 inspect_ok = false;
@@ -160,7 +211,10 @@ impl Pipeline {
         let mut executed = 0;
         let mut exec_failed = Vec::new();
         for (org, contract, input) in Self::probes() {
-            match self.host.call(org, contract, Transport::InProcess, input, auth) {
+            match self
+                .host
+                .call(org, contract, Transport::InProcess, input, auth)
+            {
                 Ok(_) => executed += 1,
                 Err(e) => exec_failed.push(format!("{org}.{contract}: {e}")),
             }
@@ -180,8 +234,16 @@ impl Pipeline {
         let mut parity_ok = true;
         let mut parity_detail = String::new();
         for (org, contract, input) in Self::probes().iter().take(3) {
-            let d1 = self.host.call(org, contract, Transport::InProcess, input.clone(), auth).ok().map(|(o, _)| pw_domain::hash_hex(&o.to_string()));
-            let d2 = self.host.call(org, contract, Transport::InProcess, input.clone(), auth).ok().map(|(o, _)| pw_domain::hash_hex(&o.to_string()));
+            let d1 = self
+                .host
+                .call(org, contract, Transport::InProcess, input.clone(), auth)
+                .ok()
+                .map(|(o, _)| pw_domain::hash_hex(&o.to_string()));
+            let d2 = self
+                .host
+                .call(org, contract, Transport::InProcess, input.clone(), auth)
+                .ok()
+                .map(|(o, _)| pw_domain::hash_hex(&o.to_string()));
             if d1 != d2 || d1.is_none() {
                 parity_ok = false;
                 parity_detail = format!("non-deterministic probe: {org}.{contract}");
@@ -193,19 +255,39 @@ impl Pipeline {
         }
         Self::stage(&mut stages, "test", parity_ok, parity_detail);
 
-        // 6. AUDIT — court rules on the run.
-        let evidence: Vec<Evidence> = stages
+        // 6. AUDIT — the trusted observer boundary issues content-addressed
+        // stage evidence; the claim filer can submit ids but cannot choose
+        // supports/refutes stances.
+        let evidence_ids: Vec<String> = stages
             .iter()
-            .enumerate()
-            .map(|(i, s)| Evidence {
-                id: format!("stage-{i}"),
-                stance: if s.ok { EvidenceStance::Supports } else { EvidenceStance::Refutes },
-                summary: format!("{}: {}", s.stage, s.detail),
+            .map(|s| {
+                self.court
+                    .observe(
+                        &format!("stage:{}", s.stage),
+                        "psw pipeline run healthy",
+                        if s.ok {
+                            EpistemicStatus::Proven
+                        } else {
+                            EpistemicStatus::Disproven
+                        },
+                        &format!("{}: {}", s.stage, s.detail),
+                    )
+                    .id()
+                    .to_owned()
             })
             .collect();
-        let claim_id = self.court.file("psw pipeline run healthy", evidence);
-        let verdict = self.court.adjudicate(&claim_id).map(|r| r.verdict).unwrap_or(Verdict::Inconclusive);
-        Self::stage(&mut stages, "audit", verdict == Verdict::Supported, format!("court verdict: {verdict:?}"));
+        let verdict = self
+            .court
+            .file("psw pipeline run healthy", evidence_ids)
+            .and_then(|claim_id| self.court.adjudicate(&claim_id))
+            .map(|r| r.verdict)
+            .unwrap_or(Verdict::Inconclusive);
+        Self::stage(
+            &mut stages,
+            "audit",
+            verdict == Verdict::Supported,
+            format!("court verdict: {verdict:?}"),
+        );
 
         // 7. PROVE — receipt chain must verify end to end.
         let chain_ok = self.host.verify_receipts().is_ok();
@@ -213,22 +295,44 @@ impl Pipeline {
             &mut stages,
             "prove",
             chain_ok,
-            format!("{} host receipt(s), chain {}", self.host.receipt_count(), if chain_ok { "valid" } else { "BROKEN" }),
+            format!(
+                "{} host receipt(s), chain {}",
+                self.host.receipt_count(),
+                if chain_ok { "valid" } else { "BROKEN" }
+            ),
         );
 
-        // 8. ARCHIVE — the report itself goes into the CAS vault.
+        // 8. ARCHIVE — archive the completed pre-archive snapshot, then make
+        // the archive result an explicit stage in the returned report. The
+        // archived bytes intentionally have archive_id=None to avoid a
+        // self-referential content id.
+        let pre_archive_all_ok = stages.iter().all(|s| s.ok) && inspect_ok;
+        let pre_archive_report = PipelineReport {
+            stages: stages.clone(),
+            all_ok: pre_archive_all_ok,
+            court_verdict: Some(verdict),
+            archive_id: None,
+            receipt_count: self.host.receipt_count(),
+        };
+        let bytes = serde_json::to_vec_pretty(&pre_archive_report).unwrap();
+        let archive_id = self.archive.put(&bytes).ok();
+        Self::stage(
+            &mut stages,
+            "archive",
+            archive_id.is_some(),
+            archive_id
+                .as_ref()
+                .map(|id| format!("pre-archive report stored as {id}"))
+                .unwrap_or_else(|| "archive refused report".into()),
+        );
         let all_ok = stages.iter().all(|s| s.ok) && inspect_ok;
         let report = PipelineReport {
             stages,
             all_ok,
             court_verdict: Some(verdict),
-            archive_id: None,
+            archive_id,
             receipt_count: self.host.receipt_count(),
         };
-        let bytes = serde_json::to_vec_pretty(&report).unwrap();
-        let archive_id = self.archive.put(&bytes).ok();
-        let mut report = report;
-        report.archive_id = archive_id;
 
         // Fail-closed: a failed run archives the failure report too (provenance),
         // but all_ok reflects the truth.
@@ -250,7 +354,8 @@ mod tests {
         use std::sync::atomic::{AtomicU64, Ordering};
         static N: AtomicU64 = AtomicU64::new(0);
         let n = N.fetch_add(1, Ordering::SeqCst);
-        let dir = std::env::temp_dir().join(format!("psw-pipeline-manifests-{}-{n}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("psw-pipeline-manifests-{}-{n}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -273,7 +378,10 @@ mod tests {
         let dir = manifest_dir();
         let report = p.run(&dir);
         let names: Vec<&str> = report.stages.iter().map(|s| s.stage.as_str()).collect();
-        for want in ["discover", "inspect", "compose", "execute", "test", "audit", "prove"] {
+        assert_eq!(names.len(), 8);
+        for want in [
+            "discover", "inspect", "compose", "execute", "test", "audit", "prove", "archive",
+        ] {
             assert!(names.contains(&want), "missing stage {want}");
         }
         std::fs::remove_dir_all(&dir).unwrap();
@@ -304,7 +412,11 @@ mod tests {
         let dir = manifest_dir();
         let report = p.run(&dir);
         // 10 probes (execute) + 6 re-runs (test/parity) = 16 host calls = 16 receipts.
-        assert!(report.receipt_count >= 16, "expected >=16 receipts, got {}", report.receipt_count);
+        assert!(
+            report.receipt_count >= 16,
+            "expected >=16 receipts, got {}",
+            report.receipt_count
+        );
         assert!(p.host.verify_receipts().is_ok());
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -314,10 +426,18 @@ mod tests {
         let dir = std::env::temp_dir().join("psw-pipeline-manifests2");
         std::fs::create_dir_all(&dir).unwrap();
         let m = Workbench.manifest();
-        std::fs::write(dir.join("psw-workbench.json"), serde_json::to_string(&m).unwrap()).unwrap();
+        std::fs::write(
+            dir.join("psw-workbench.json"),
+            serde_json::to_string(&m).unwrap(),
+        )
+        .unwrap();
         let p = Pipeline::new();
         let report = p.run(&dir);
-        let discover = report.stages.iter().find(|s| s.stage == "discover").unwrap();
+        let discover = report
+            .stages
+            .iter()
+            .find(|s| s.stage == "discover")
+            .unwrap();
         assert!(discover.ok);
         assert!(discover.detail.contains('1'));
         std::fs::remove_dir_all(&dir).unwrap();
@@ -335,29 +455,59 @@ mod tests {
         // the host (authority-checked) rather than called directly.
         let p = Pipeline::new();
         let auth = AuthorityTier::Admin;
-        let stages = ["discover", "inspect", "compose", "execute", "test", "audit", "prove", "archive"];
+        let stages = [
+            "discover", "inspect", "compose", "execute", "test", "audit", "prove", "archive",
+        ];
         let (out, _) = p
             .host
-            .call("psw-cockpit", "plan", Transport::InProcess,
-                serde_json::json!({"name": "psw-nightly", "stages": stages}), auth)
+            .call(
+                "psw-cockpit",
+                "plan",
+                Transport::InProcess,
+                serde_json::json!({"name": "psw-nightly", "stages": stages}),
+                auth,
+            )
             .unwrap();
         let rid = out["release_id"].as_str().unwrap().to_string();
         for s in stages {
-            p.host.call("psw-cockpit", "start", Transport::InProcess,
-                serde_json::json!({"release_id": rid, "stage": s}), auth).unwrap();
+            p.host
+                .call(
+                    "psw-cockpit",
+                    "start",
+                    Transport::InProcess,
+                    serde_json::json!({"release_id": rid, "stage": s}),
+                    auth,
+                )
+                .unwrap();
             p.host.call("psw-cockpit", "finish", Transport::InProcess,
                 serde_json::json!({"release_id": rid, "stage": s, "ok": true, "note": "dogfood"}), auth).unwrap();
         }
-        let (st, _) = p.host.call("psw-cockpit", "status", Transport::InProcess,
-            serde_json::json!({"release_id": rid}), auth).unwrap();
+        let (st, _) = p
+            .host
+            .call(
+                "psw-cockpit",
+                "status",
+                Transport::InProcess,
+                serde_json::json!({"release_id": rid}),
+                auth,
+            )
+            .unwrap();
         assert_eq!(st["halted"], false);
         assert_eq!(st["stages"].as_array().unwrap().len(), 8);
         for s in st["stages"].as_array().unwrap() {
             assert_eq!(s["state"], "DONE", "stage {} not DONE", s["name"]);
         }
         // Authority is enforced on the cockpit: Open callers are refused.
-        let e = p.host.call("psw-cockpit", "status", Transport::InProcess,
-            serde_json::json!({"release_id": rid}), AuthorityTier::Open).unwrap_err();
+        let e = p
+            .host
+            .call(
+                "psw-cockpit",
+                "status",
+                Transport::InProcess,
+                serde_json::json!({"release_id": rid}),
+                AuthorityTier::Open,
+            )
+            .unwrap_err();
         assert!(matches!(e, pw_host::HostError::AuthorityDenied { .. }));
     }
 }

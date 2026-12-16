@@ -4,30 +4,14 @@
 //! existing crate API. The computation is unchanged; this file only adds the
 //! capability contract, manifest, and host registration.
 
+use crate::Quarantine;
 use organelle_host::{CallContext, HostRef, Organelle, OrganelleError};
 use organelle_manifest::{
     Authority, Contract, MutationClass, OrganelleManifest, ReceiptPolicy, Transport, Valence,
     MANIFEST_SCHEMA_VERSION, RECEIPT_ALGORITHM,
 };
 use serde_json::Value;
-use std::sync::{Arc, Mutex};
-use crate::Quarantine;
-
-fn req<'a>(input: &'a Value, key: &str) -> Result<&'a str, OrganelleError> {
-    input
-        .get(key)
-        .and_then(|v| v.as_str())
-        .ok_or_else(|| OrganelleError::failed(format!("missing required input: {key}")))
-}
-
-fn opt_str(input: &Value, key: &str) -> Option<String> {
-    input.get(key).and_then(|v| v.as_str()).map(|s| s.to_string())
-}
-
-fn opt_f64(input: &Value, key: &str) -> Option<f64> {
-    input.get(key).and_then(|v| v.as_f64())
-}
-
+use std::sync::Arc;
 
 fn psw_quarantine_manifest() -> OrganelleManifest {
     OrganelleManifest {
@@ -35,7 +19,9 @@ fn psw_quarantine_manifest() -> OrganelleManifest {
         name: "psw-quarantine".to_string(),
         codon: "qn".to_string(),
         version: "0.1.0".to_string(),
-        description: "containment for untrusted payloads: inspect scores risk, contain decides (organelle)".to_string(),
+        description:
+            "containment for untrusted payloads: inspect scores risk, contain decides (organelle)"
+                .to_string(),
         contracts: vec![
             Contract {
                 op: "inspect".to_string(),
@@ -46,7 +32,8 @@ fn psw_quarantine_manifest() -> OrganelleManifest {
             },
             Contract {
                 op: "contain".to_string(),
-                description: "containment decision for a payload (id on accept; report on refuse)".to_string(),
+                description: "containment decision for a payload (id on accept; report on refuse)"
+                    .to_string(),
                 input_schema: serde_json::json!({"type":"object","required":["payload"],"properties":{"payload":{}}}),
                 mutation_class: Some(MutationClass::Write),
                 required_capability: Some("psw.quarantine.write".to_string()),
@@ -75,7 +62,7 @@ pub struct PswQuarantineOrg {
 pub fn psw_quarantine_organelle() -> Arc<dyn Organelle> {
     Arc::new(PswQuarantineOrg {
         manifest: psw_quarantine_manifest(),
-            inner: Quarantine,
+        inner: Quarantine,
     })
 }
 
@@ -94,18 +81,16 @@ impl Organelle for PswQuarantineOrg {
         match op {
             "inspect" => {
                 let r = self.inner.inspect(&input["payload"]);
-                                serde_json::to_value(&r)
-                                    .map_err(|e| OrganelleError::failed(format!("report not JSON: {e}")))
-            },
-            "contain" => {
-                match self.inner.contain(&input["payload"]) {
-                                    Ok(id) => Ok(serde_json::json!({"contained": true, "id": id})),
-                                    Err(report) => {
-                                        let r = serde_json::to_value(&report)
-                                            .map_err(|e| OrganelleError::failed(format!("report not JSON: {e}")))?;
-                                        Ok(serde_json::json!({"contained": false, "report": r}))
-                                    }
-                                }
+                serde_json::to_value(&r)
+                    .map_err(|e| OrganelleError::failed(format!("report not JSON: {e}")))
+            }
+            "contain" => match self.inner.contain(&input["payload"]) {
+                Ok(id) => Ok(serde_json::json!({"contained": true, "id": id})),
+                Err(report) => {
+                    let r = serde_json::to_value(&report)
+                        .map_err(|e| OrganelleError::failed(format!("report not JSON: {e}")))?;
+                    Ok(serde_json::json!({"contained": false, "report": r}))
+                }
             },
             _ => Err(OrganelleError::not_found(format!("unknown op {op}"))),
         }
@@ -120,7 +105,10 @@ mod tests {
 
     #[test]
     fn psw_quarantine_static_manifest_validates() {
-        let v: Value = serde_json::from_str(include_str!("../../../organelles/psw-quarantine.manifest.json")).expect("manifest JSON parses");
+        let v: Value = serde_json::from_str(include_str!(
+            "../../../organelles/psw-quarantine.manifest.json"
+        ))
+        .expect("manifest JSON parses");
         let m = validate_manifest_json(&v).expect("static manifest must validate");
         assert_eq!(m.name, "psw-quarantine");
         assert_eq!(m.codon, "qn");
@@ -129,24 +117,45 @@ mod tests {
     #[test]
     fn psw_quarantine_rust_manifest_matches_static_json() {
         let from_rust = serde_json::to_value(psw_quarantine_manifest()).unwrap();
-        let from_file: Value = serde_json::from_str(include_str!("../../../organelles/psw-quarantine.manifest.json")).unwrap();
-        assert_eq!(from_rust, from_file, "Rust manifest() and organelles/*.json must agree");
+        let from_file: Value = serde_json::from_str(include_str!(
+            "../../../organelles/psw-quarantine.manifest.json"
+        ))
+        .unwrap();
+        assert_eq!(
+            from_rust, from_file,
+            "Rust manifest() and organelles/*.json must agree"
+        );
     }
 
     #[test]
     fn psw_quarantine_registers_and_serves_through_host_with_receipts() {
         let host = Host::new();
-        host.register(psw_quarantine_organelle()).expect("registration must succeed");
+        host.register(psw_quarantine_organelle())
+            .expect("registration must succeed");
 
         let ctx = CallContext::new("migration-test", vec!["psw.quarantine.write".to_string()]);
         let out = host
-            .call(&ctx, "qn", "inspect", serde_json::json!({"payload": {"kind": "text", "body": "hello"}}))
+            .call(
+                &ctx,
+                "qn",
+                "inspect",
+                serde_json::json!({"payload": {"kind": "text", "body": "hello"}}),
+            )
             .expect("inspect call");
         assert!(out.output.get("risk_score").is_some());
         let out = host
-            .call(&ctx, "qn", "contain", serde_json::json!({"payload": {"kind": "text", "body": "hello"}}))
+            .call(
+                &ctx,
+                "qn",
+                "contain",
+                serde_json::json!({"payload": {"kind": "text", "body": "hello"}}),
+            )
             .expect("contain call");
-        assert!(out.output.get("contained").and_then(|v| v.as_bool()).is_some());
+        assert!(out
+            .output
+            .get("contained")
+            .and_then(|v| v.as_bool())
+            .is_some());
         let n = host.verify_chain().expect("receipt chain must verify");
         assert!(n >= 2, "register + calls = >=2 receipts, got {n}");
     }

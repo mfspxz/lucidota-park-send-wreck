@@ -1,8 +1,9 @@
 # PSW Red-Team Report (psw-14)
 
 Campaign: PARK.SEND.WRECK the rebuilt PSW itself.
-Executable half: `cargo test -p psw-redteam` (10 attacks, all must fail closed).
-Date: 2026-10-06/07. Trinary: findings are PROVEN (by test) or KNOWN LIMITATION.
+Executable half: `cargo test -p psw-redteam` (12 attacks, all must fail closed).
+Dates: 2026-10-06/07 and 2026-12-16 re-attack. Trinary: findings are
+PROVEN (by test) or KNOWN LIMITATION.
 
 ## Attacks and outcomes
 
@@ -18,6 +19,8 @@ Date: 2026-10-06/07. Trinary: findings are PROVEN (by test) or KNOWN LIMITATION.
 | A8 | Archive poisoning (different bytes under same id) | archive | IMPOSSIBLE (content addressing; no overwrite API) |
 | A9 | Pipeline silent-pass (all_ok constant true) | pipeline | HONEST (all_ok = AND of stage oks; proven by test) |
 | A10 | Receipt chain under interleaved refusals | host | VALID (every refusal receipted, chain verifies) |
+| A11 | Caller injects an unissued supporting evidence id | court | REFUSED (unknown evidence; no claim filed) |
+| A12 | Two supporting observations from one source | court | INCONCLUSIVE (one independent source) |
 
 ## Findings fixed during the campaign
 
@@ -28,29 +31,41 @@ Date: 2026-10-06/07. Trinary: findings are PROVEN (by test) or KNOWN LIMITATION.
    a broken invariant). Regression tests: `sel_box_add_bug_repro_*`.
 2. **psw-arts-crafts raw-string terminator collision:** `r#"..."#` literals
    containing `"#` (hex colors) terminated early. Fixed: `r##"..."##`.
+3. **Court trusted caller-tagged evidence stances:** claim filers could mark
+   arbitrary evidence as `supports`. Fixed in `psw-court` 0.2.0: only the
+   observer boundary can issue evidence; stance is derived from trinary
+   epistemic status; evidence is content-addressed; `file` accepts issued ids
+   only; and supporting evidence is counted by distinct source. Regression
+   attacks: A11 and A12.
+4. **Archive stage absent from `PipelineReport`:** the implementation archived
+   a seven-stage snapshot but never appended an archive stage; the old
+   `eight_stages_present` test also checked only seven names. Fixed: archive is
+   now an explicit eighth stage and the test requires exactly eight stages.
 
-## Known limitations (not fixed; queued)
+## Known limitations and dispositions
 
-1. **Court trusts caller-tagged evidence stances.** The pipeline derives
-   stances from its own observed stage outcomes, so the current loop is
-   honest — but a compromised caller could file all-Supports evidence for
-   a failed run and the court's mechanical rule would accept it. This is
-   the REDTEAM-001 meta-bug class ("untrusted claims entering the proof
-   boundary"). Fix queued: evidence must carry independently verifiable
-   warrants (ADAPT-002 artifact identity), not caller assertions.
-   Status: KNOWN LIMITATION, documented, not silently patched.
-2. **On-disk manifests are discovery metadata, not authority.** Host
+1. **On-disk manifests are discovery metadata, not authority.** Host
    dispatch uses the registered impl's manifest; a tampered
-   `manifests/*.json` cannot grant contracts. Documented as designed.
-3. **Quarantine signal list is heuristic (DESIGNED).** Evasion by novel
+   `manifests/*.json` cannot grant contracts. Status: WONT-FIX; this is the
+   intended authority boundary and is covered by registration/host tests.
+2. **Quarantine signal list is heuristic (DESIGNED).** Evasion by novel
    patterns is always possible; the fail-closed posture (refuse on
-   suspicion, never execute) is the actual defense, not the list.
-4. **Dynamic cdylib plugins explicitly out of scope for v1** (see
-   parkwreck-plugin docs): no untrusted native code until Quarantine can
-   contain it.
+   suspicion, never execute) is the actual defense, not the list. Complexity
+   budget: at most 32 deterministic signals in v1; new signals require one
+   attack fixture and one false-positive fixture. Exhaustive payload detection
+   is WONT-FIX.
+3. **Dynamic cdylib plugins explicitly out of scope for v1** (see
+   parkwreck-plugin docs). Status: WONT-FIX for v1; reconsider only with a
+   process/VM isolation boundary and a separately tested capability broker.
+4. **Receipt chains are not signatures.** Runtime receipts detect mutation,
+   reordering, and dropped links relative to the chain being checked, but an
+   attacker able to replace the whole chain can recompute it. The checked-in
+   `receipts/*.json` are also honestly unsigned. Status: QUEUED; require a
+   signed or out-of-band anchored head before claiming unforgeability.
 
 ## Verdict
 
-10/10 attacks fail closed or are structurally impossible. 2 findings fixed
-with regression tests. 4 known limitations documented with queued fixes.
-The PSW rebuild survives its own attack loop tonight.
+12/12 attacks fail closed or are structurally impossible. 4 findings are
+fixed with regression tests. Remaining bounds have explicit QUEUED or
+WONT-FIX dispositions. Current full workspace result on 2026-12-16:
+205 passed, 0 failed.

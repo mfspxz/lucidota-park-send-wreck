@@ -1,0 +1,17 @@
+{
+  "item": "psw-19",
+  "crate": "psw-court, psw-pipeline, psw-redteam",
+  "name": "Court warrant boundary and explicit archive stage",
+  "ts_utc": "2026-12-16T17:48:26Z",
+  "actor": "codex",
+  "device": "Work Mode Linux executor",
+  "chat": "Park Send Wreck continuation",
+  "tests_passed": 205,
+  "tests_failed": 0,
+  "status": "done",
+  "epistemic": "RECONSTRUCTION",
+  "note": "Court 0.2.0 accepts only observer-issued content-addressed evidence ids, derives stance from trinary status, and counts distinct supporting sources; red-team A11/A12 added; pipeline now records archive as its actual eighth stage.",
+  "workspace": "/workspace/scratch/216681ff5649/lucidota-park-send-wreck",
+  "base_commit": "4dc97b3ac6d52b972151f80c7fd7c4a1e922be1e",
+  "verify": "cargo test --workspace (205/205 green 2026-12-16); cargo test -p psw-redteam (12/12 green 2026-12-16)"
+}
